@@ -1,4 +1,5 @@
 import { ParentToChildMessageStatus } from '@arbitrum/sdk'
+import { SEVEN_DAYS_IN_SECONDS } from '@arbitrum/sdk/dist/lib/dataEntities/constants'
 import type {
   PageObjectResponse,
   QueryDatabaseParameters,
@@ -97,6 +98,16 @@ const readLiveStatus = async (
   row: NotionRetryableRow,
   configPath: string
 ): Promise<AssessedRow> => {
+  // the checker can write EXPIRED without looking for a redeem until 14 days
+  // after creation, so only past that window is an expired row settled
+  if (
+    row.status.toLowerCase() === 'expired' &&
+    row.timeoutMs !== undefined &&
+    Date.now() > row.timeoutMs + SEVEN_DAYS_IN_SECONDS * 1000
+  ) {
+    return { row, located: null, liveStatus: null }
+  }
+
   const parentTxHash = extractTxHash(row.parentTx)
   const retryableCreationId = extractTxHash(row.retryableUrl)
   if (!parentTxHash || !retryableCreationId) {

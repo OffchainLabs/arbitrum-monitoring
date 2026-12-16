@@ -165,6 +165,27 @@ describe('alertUntriagedNotionRetryables', () => {
     )
   })
 
+  test('does not re-read an expired row once the checker stops rewriting it', async () => {
+    const page = buildPage(-8 * 24)
+    page.properties.Status.select.name = 'EXPIRED'
+    setRows(page)
+
+    await alertUntriagedNotionRetryables(CHAINS, true)
+
+    expect(locateRetryable).not.toHaveBeenCalled()
+    expect(redeemRetryable).not.toHaveBeenCalled()
+  })
+
+  test('re-reads a recently expired row so a missed redeem can be recorded', async () => {
+    const page = buildPage(-48)
+    page.properties.Status.select.name = 'EXPIRED'
+    setRows(page)
+
+    await alertUntriagedNotionRetryables(CHAINS, true)
+
+    expect(locateRetryable).toHaveBeenCalled()
+  })
+
   test('does not redeem a ticket that is not sitting on the child chain', async () => {
     vi.mocked(getLiveRetryableStatus).mockResolvedValue(2)
 

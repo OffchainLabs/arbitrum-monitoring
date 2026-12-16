@@ -76,6 +76,21 @@ describe('findSuccessfulRedeem', () => {
     }
   })
 
+  test('stops at the end of the ticket lifetime, not the chain tip', async () => {
+    // one block per 1000s puts the seven-day expiry at block 605
+    provider.getBlockNumber.mockResolvedValue(10_000)
+    provider.getBlock.mockImplementation(async (n: number) => ({
+      timestamp: n * 1000,
+    }))
+
+    await findSuccessfulRedeem(TICKET_ID, 0, provider)
+
+    const lastScanned = Math.max(
+      ...provider.getLogs.mock.calls.map(([{ toBlock }]: any) => toBlock)
+    )
+    expect(lastScanned).toBe(605)
+  })
+
   test('stops scanning once the redeem is found', async () => {
     provider.getBlockNumber.mockResolvedValue(10_000)
     provider.getLogs.mockResolvedValueOnce([redeemScheduledLog()])
