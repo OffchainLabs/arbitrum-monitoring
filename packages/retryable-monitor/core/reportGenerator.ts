@@ -104,10 +104,29 @@ export const findSuccessfulRedeem = async (
     () => childChainProvider.getBlockNumber(),
     { label: 'childChain.getBlockNumber' }
   )
+  const getTimestamp = async (blockNumber: number) =>
+    (
+      await withRetry(() => childChainProvider.getBlock(blockNumber), {
+        label: 'childChain.getBlock',
+      })
+    ).timestamp
+
+  // shortcut: a ticket can only be redeemed within its lifetime, so a fast
+  // chain is not scanned to its tip; this misses redeems after a keepalive
+  // extended the ticket, scan LifetimeExtended if those start to matter
+  const expiry =
+    (await getTimestamp(creationBlockNumber)) + SEVEN_DAYS_IN_SECONDS
+  let lastBlock = creationBlockNumber
+  let high = latestBlock
+  while (lastBlock < high) {
+    const mid = Math.floor((lastBlock + high) / 2)
+    if ((await getTimestamp(mid)) <= expiry) lastBlock = mid + 1
+    else high = mid
+  }
 
   return processBlockRangeInChunks<string | undefined>(
     creationBlockNumber,
-    latestBlock,
+    lastBlock,
     REDEEM_SCAN_CHUNK_SIZE,
     async (fromBlock, toBlock) => {
       const logs = await withRetry(
